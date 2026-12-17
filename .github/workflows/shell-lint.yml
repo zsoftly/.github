@@ -15,6 +15,11 @@ on:
         description: Immutable commit SHA in zsoftly/.github containing the checker.
         required: true
         type: string
+      directory:
+        description: Optional normalized relative directory containing shell files to check.
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -96,8 +101,10 @@ jobs:
       - name: Check changed shell files
         env:
           BASE_REF: ${{ inputs.base-ref }}
+          DIRECTORY: ${{ inputs.directory }}
           HEAD_REF: ${{ inputs.head-ref }}
         run: |
           python3 tools/scripts/shell-lint/check.py source "$BASE_REF" "$HEAD_REF" \
             --shellcheck "$RUNNER_TEMP/shell-lint/bin/shellcheck" \
-            --shfmt "$RUNNER_TEMP/shell-lint/bin/shfmt"
+            --shfmt "$RUNNER_TEMP/shell-lint/bin/shfmt" \
+            --directory="$DIRECTORY"

@@ -96,6 +96,36 @@ class RepositoryTestCase(unittest.TestCase):
             CHECK.changed_shell_files(self.repository, base, head), [changed]
         )
 
+    def test_changed_shell_files_scopes_to_directory(self):
+        base = self.commit("initial")
+        zcp_file = self.write("zcp/bin/run.sh", "#!/usr/bin/env bash\necho zcp\n")
+        self.write("upstream/bin/run.sh", "#!/usr/bin/env bash\necho upstream\n")
+        self.write("run.sh", "#!/usr/bin/env bash\necho root\n")
+        head = self.commit("add shell files")
+
+        self.assertEqual(
+            CHECK.changed_shell_files(self.repository, base, head, "zcp"), [zcp_file]
+        )
+        for directory in ("run.sh", "zpc"):
+            with self.subTest(directory=directory), self.assertRaises(CHECK.CheckError):
+                CHECK.changed_shell_files(self.repository, base, head, directory)
+
+    def test_changed_shell_files_rejects_invalid_directory(self):
+        base = self.commit("initial")
+        head = self.commit("unchanged")
+
+        invalid_directories = (
+            "/zcp",
+            "../zcp",
+            "zcp/../shell",
+            "./zcp",
+            "zcp//shell",
+            "zcp\\shell",
+        )
+        for directory in invalid_directories:
+            with self.subTest(directory=directory), self.assertRaises(CHECK.CheckError):
+                CHECK.changed_shell_files(self.repository, base, head, directory)
+
 
 class CheckExecutionTestCase(unittest.TestCase):
     def setUp(self):
