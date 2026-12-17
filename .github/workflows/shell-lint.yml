@@ -1,0 +1,103 @@
+name: Shell lint
+
+on:
+  workflow_call:
+    inputs:
+      base-ref:
+        description: Immutable base commit SHA for the pull request diff.
+        required: true
+        type: string
+      head-ref:
+        description: Immutable head commit SHA for the pull request diff.
+        required: true
+        type: string
+      tools-ref:
+        description: Immutable commit SHA in zsoftly/.github containing the checker.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Validate immutable references
+        shell: bash
+        env:
+          BASE_REF: ${{ inputs.base-ref }}
+          HEAD_REF: ${{ inputs.head-ref }}
+          TOOLS_REF: ${{ inputs.tools-ref }}
+        run: |
+          set -euo pipefail
+          for reference in "$BASE_REF" "$HEAD_REF" "$TOOLS_REF"; do
+            if [[ ! "$reference" =~ ^[0-9a-f]{40,64}$ ]]; then
+              echo "A full lowercase commit SHA is required." >&2
+              exit 1
+            fi
+          done
+      - name: Check out shell files to analyse
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.head-ref }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check out trusted lint support
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: zsoftly/.github
+          ref: ${{ inputs.tools-ref }}
+          path: tools
+          sparse-checkout: scripts/shell-lint
+          persist-credentials: false
+      - name: Install pinned ShellCheck and shfmt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shell-lint/bin"
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
+            --connect-timeout 10 --max-time 120 \
+            --output "$RUNNER_TEMP/shellcheck.tar.xz" \
+            https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz
+          echo '28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754  shellcheck.tar.xz' | (
+            cd "$RUNNER_TEMP"
+            sha256sum --check --status
+          )
+          tar --extract --file "$RUNNER_TEMP/shellcheck.tar.xz" \
+            --directory "$RUNNER_TEMP/shell-lint/bin" --strip-components=1
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
+            --connect-timeout 10 --max-time 120 \
+            --output "$RUNNER_TEMP/shell-lint/bin/shfmt" \
+            https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64
+          echo 'f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41  shfmt' | (
+            cd "$RUNNER_TEMP/shell-lint/bin"
+            sha256sum --check --status
+          )
+          chmod 0755 "$RUNNER_TEMP/shell-lint/bin/shfmt"
+      - name: Smoke test installed linters
+        shell: bash
+        run: |
+          set -euo pipefail
+          shellcheck="$RUNNER_TEMP/shell-lint/bin/shellcheck"
+          shfmt="$RUNNER_TEMP/shell-lint/bin/shfmt"
+          "$shellcheck" --version | grep -Fq 'version: 0.12.0'
+          "$shfmt" --version | grep -Eq '^v?3\.15\.0$'
+          if "$shellcheck" --norc tools/scripts/shell-lint/fixtures/bad-shellcheck.fixture; then
+            echo "ShellCheck fixture unexpectedly passed." >&2
+            exit 1
+          fi
+          if "$shfmt" -d tools/scripts/shell-lint/fixtures/bad-shfmt.fixture; then
+            echo "shfmt fixture unexpectedly passed." >&2
+            exit 1
+          fi
+      - name: Check changed shell files
+        env:
+          BASE_REF: ${{ inputs.base-ref }}
+          HEAD_REF: ${{ inputs.head-ref }}
+        run: |
+          python3 tools/scripts/shell-lint/check.py source "$BASE_REF" "$HEAD_REF" \
+            --shellcheck "$RUNNER_TEMP/shell-lint/bin/shellcheck" \
+            --shfmt "$RUNNER_TEMP/shell-lint/bin/shfmt"
