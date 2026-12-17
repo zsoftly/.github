@@ -18,6 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/no-ai-attribution -v
+      - run: python3 -m unittest discover -s scripts/shell-lint -v
 
   no-ai-attribution:
     if: github.event_name == 'pull_request'
@@ -26,4 +27,14 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/no-ai-attribution.yml
     with:
+      tools-ref: ${{ github.event.pull_request.head.sha }}
+
+  shell-lint:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/shell-lint.yml
+    with:
+      base-ref: ${{ github.event.pull_request.base.sha }}
+      head-ref: ${{ github.event.pull_request.head.sha }}
       tools-ref: ${{ github.event.pull_request.head.sha }}

@@ -23,3 +23,29 @@ Prefer concise bullets. If a routine ticket needs prose, keep it within 10–15 
 - Run Prettier and markdownlint on changed Markdown files using the project's configuration.
 
 Apply the standard when you create or revise content. Leave unrelated issues and files alone.
+
+## Shell checks
+
+The shared shell workflow checks tracked `.sh` and `.bash` files changed in a pull request. It uses
+ShellCheck 0.12.0 and shfmt 3.15.0. Deleted files and unchanged files stay outside the check. The
+workflow runs on a GitHub-hosted runner with read access to repository contents.
+
+Add this job to an existing `pull_request` workflow. Replace both instances of `REVIEWED_COMMIT_SHA`
+with the same reviewed 40-character commit from `zsoftly/.github`. If the repository already runs
+ShellCheck, integrate the shared check into the existing shell lint workflow and keep its other
+checks.
+
+```yaml
+shell-lint:
+  permissions:
+    contents: read
+  uses: zsoftly/.github/.github/workflows/shell-lint.yml@REVIEWED_COMMIT_SHA
+  with:
+    base-ref: ${{ github.event.pull_request.base.sha }}
+    head-ref: ${{ github.event.pull_request.head.sha }}
+    tools-ref: REVIEWED_COMMIT_SHA
+```
+
+To run the same selection locally, check out the head commit under review and run the shared
+`scripts/shell-lint/check.py` with the caller repository path, base SHA and head SHA. Put the pinned
+linters on `PATH` or pass their paths with `--shellcheck` and `--shfmt`.
