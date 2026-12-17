@@ -30,6 +30,12 @@ The shared shell workflow checks tracked `.sh` and `.bash` files changed in a pu
 ShellCheck 0.12.0 and shfmt 3.15.0. Deleted files and unchanged files stay outside the check. The
 workflow runs on a GitHub-hosted runner with read access to repository contents.
 
+Leave `directory` empty to check every changed shell file. To limit the check to one part of a
+repository, set it to a relative directory at the pull request head, such as `zcp`. The checker
+rejects missing directories, absolute paths, traversal and redundant separators.
+
+When a scoped check is required, add `directory: path/to/component` under `with`.
+
 Add this job to an existing `pull_request` workflow. Replace both instances of `REVIEWED_COMMIT_SHA`
 with the same reviewed 40-character commit from `zsoftly/.github`. If the repository already runs
 ShellCheck, integrate the shared check into the existing shell lint workflow and keep its other

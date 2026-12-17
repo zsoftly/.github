@@ -6,7 +6,7 @@ import re
 import stat
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 class CheckError(RuntimeError):
@@ -33,13 +33,36 @@ def git_output(
     return result.stdout
 
 
-def changed_shell_files(repository: Path, base: str, head: str) -> list[Path]:
+def validate_directory(directory: str) -> PurePosixPath | None:
+    """Return a normalized repository subdirectory, or None when unscoped."""
+    if not directory:
+        return None
+    path = PurePosixPath(directory)
+    if (
+        "\\" in directory
+        or path.is_absolute()
+        or any(part in (".", "..") for part in path.parts)
+        or directory != "/".join(path.parts)
+    ):
+        raise CheckError("directory must be a normalized relative repository path")
+    return path
+
+
+def changed_shell_files(
+    repository: Path, base: str, head: str, directory: str = ""
+) -> list[Path]:
     """Return changed, tracked, regular .sh and .bash files in a Git range."""
     if not COMMIT_SHA.fullmatch(base) or not COMMIT_SHA.fullmatch(head):
         raise CheckError("base and head must be commit SHAs")
+    selected_directory = validate_directory(directory)
     checked_out_head = git_output(repository, ["rev-parse", "HEAD"]).decode().strip()
     if checked_out_head != head:
         raise CheckError("repository HEAD does not match the requested head")
+    if selected_directory is not None:
+        tree_path = f"{head}:{selected_directory}"
+        object_type = git_output(repository, ["cat-file", "-t", tree_path]).strip()
+        if object_type != b"tree":
+            raise CheckError("directory must name a Git tree at the requested head")
     output = git_output(
         repository,
         [
@@ -64,6 +87,9 @@ def changed_shell_files(repository: Path, base: str, head: str) -> list[Path]:
         relative_path = os.fsdecode(raw_path)
         if Path(relative_path).is_absolute() or ".." in Path(relative_path).parts:
             raise CheckError(f"invalid repository path: {relative_path!r}")
+        parent = PurePosixPath(relative_path).parent
+        if selected_directory and not parent.is_relative_to(selected_directory):
+            continue
         index_entry = git_output(
             repository,
             ["ls-files", "--stage", "-z", "--", relative_path],
@@ -106,11 +132,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("head")
     parser.add_argument("--shellcheck", default="shellcheck")
     parser.add_argument("--shfmt", default="shfmt")
+    parser.add_argument("--directory", default="")
     arguments = parser.parse_args(argv)
 
     try:
         files = changed_shell_files(
-            arguments.repository, arguments.base, arguments.head
+            arguments.repository, arguments.base, arguments.head, arguments.directory
         )
     except CheckError as error:
         print(f"shell lint check failed safely: {error}", file=sys.stderr)
