@@ -30,8 +30,8 @@ tool. Plain mentions of a tool, such as a commit about a CLI config, pass.
 the caller in `workflow-templates/no-ai-attribution.yml`; never copy the logic. The check name is
 `no-ai-attribution / check`. Callers stay on `@main`, so one merge here updates every repository.
 Public repositories run it on GitHub-hosted runners, private ones on the shared self-hosted runners.
-Public repositories require it through a repository ruleset; on
-GitHub Free a private repository can run it but cannot require it.
+Public repositories require it through a repository ruleset; on GitHub Free a private repository can
+run it but cannot require it.
 
 Dependabot and Renovate pull request descriptions are not checked, because they quote upstream
 release notes. Their commits are. A commit whose author or committer is an AI tool also fails,
@@ -43,3 +43,10 @@ the pull request; the check runs again on every edit.
 
 Run the tests with `python3 -m unittest discover -s scripts/no-ai-attribution`. The script also
 works as a local `commit-msg` hook: `python3 scripts/no-ai-attribution/check.py "$1"`.
+
+### Shell lint
+
+The reusable workflow `.github/workflows/shell-lint.yml` runs ShellCheck and shfmt on tracked shell
+files changed in a pull request. See [Shell checks](CONTRIBUTING.md#shell-checks) to pin the
+workflow in a caller. Run the checker tests with
+`python3 -m unittest discover -s scripts/shell-lint`.
