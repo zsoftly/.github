@@ -28,7 +28,11 @@ Apply the standard when you create or revise content. Leave unrelated issues and
 
 The shared shell workflow checks tracked `.sh` and `.bash` files changed in a pull request. It uses
 ShellCheck 0.12.0 and shfmt 3.15.0. Deleted files and unchanged files stay outside the check. The
-workflow runs on a GitHub-hosted runner with read access to repository contents.
+workflow runs on a GitHub-hosted `ubuntu-24.04` runner with read access to repository contents.
+
+A private repository with few hosted minutes can run the check on its own runners. Set `runs-on`
+under `with` to the runner as JSON, such as `'["self-hosted","Linux","zsoftly-yow"]'`. The runner
+needs python3, curl, sha256sum, tar with xz, and git.
 
 Leave `directory` empty to check every changed shell file. To limit the check to one part of a
 repository, set it to a relative directory at the pull request head, such as `zcp`. The checker

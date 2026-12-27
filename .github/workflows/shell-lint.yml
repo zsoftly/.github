@@ -20,13 +20,21 @@ on:
         required: false
         type: string
         default: ''
+      runs-on:
+        description: >-
+          Runner as JSON: a label such as '"ubuntu-24.04"', an array of labels, or an object with
+          group and labels. Private repositories with few hosted minutes pass their self-hosted
+          labels. The runner needs python3, curl, sha256sum, tar with xz, and git.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions:
   contents: read
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     steps:
       - name: Validate immutable references
